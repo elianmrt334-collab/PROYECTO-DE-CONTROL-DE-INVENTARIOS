@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diagnóstico - Tienda Santa Gudelia 1</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para íconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* Estilos personalizados sutiles */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .toggle-checkbox:checked { right: 0; border-color: #22c55e; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #22c55e; }
+        .toggle-checkbox { right: 0; z-index: 1; border-color: #e2e8f0; transition: all 0.3s; }
+        .toggle-label { width: 2.5rem; height: 1.25rem; background-color: #cbd5e1; border-radius: 9999px; transition: all 0.3s; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased overflow-hidden h-screen flex flex-col">
+
+    <!-- Toast Notification (Reemplazo de alert) -->
+    <div id="toast" class="fixed top-4 right-4 z-50 transform transition-all duration-300 translate-x-full opacity-0 flex items-center px-4 py-3 rounded-lg shadow-lg text-sm font-medium">
+        <i id="toast-icon" class="mr-2"></i>
+        <span id="toast-msg"></span>
+    </div>
+
+    <!-- PANTALLA DE CARGA -->
+    <div id="loading-screen" class="absolute inset-0 z-40 bg-slate-50 flex items-center justify-center flex-col">
+        <div class="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4"></div>
+        <p class="text-slate-600 font-medium">Conectando plataforma...</p>
+    </div>
+
+    <!-- PANTALLA DE LOGIN -->
+    <div id="login-screen" class="absolute inset-0 z-30 bg-slate-100 flex items-center justify-center p-4 hidden overflow-y-auto">
+        <div class="max-w-md w-full bg-white rounded-2xl shadow-xl overflow-hidden">
+            <div class="bg-blue-600 p-6 text-center">
+                <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-inner">
+                    <i class="fa-solid fa-store text-2xl text-blue-600"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-white">Portal del Proyecto</h1>
+                <p class="text-blue-100 mt-1">Diagnóstico Tienda Santa Gudelia 1</p>
+            </div>
+            <div class="p-8">
+                <div id="login-error" class="hidden bg-red-50 text-red-600 p-3 rounded-lg flex items-center text-sm font-medium mb-4">
+                    <i class="fa-solid fa-circle-exclamation mr-2"></i> <span id="login-error-msg"></span>
+                </div>
+                <form onsubmit="window.loginAdmin(event)" class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Usuario</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-user text-slate-400 absolute left-3 top-3"></i>
+                            <input type="text" id="username" class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none" placeholder="Ej. emartinez">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Contraseña</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock text-slate-400 absolute left-3 top-3"></i>
+                            <input type="password" id="password" class="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 outline-none" placeholder="••••••••">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg shadow-md transition">
+                        Ingresar como Administrador
+                    </button>
+                </form>
+                <div class="mt-8 pt-6 border-t border-slate-200">
+                    <button onclick="window.loginTeacher()" class="w-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2.5 rounded-lg transition">
+                        <i class="fa-solid fa-eye mr-2"></i> Acceder como Licenciado (Revisión)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA PRINCIPAL (DASHBOARD) -->
+    <div id="dashboard-screen" class="hidden flex-1 flex flex-col md:flex-row h-full">
+        <!-- Sidebar -->
+        <aside class="w-full md:w-64 bg-slate-900 text-white flex flex-col">
+            <div class="p-6">
+                <div class="flex items-center gap-3 mb-2">
+                    <i class="fa-solid fa-store text-3xl text-blue-400"></i>
+                    <h2 class="text-xl font-bold leading-tight">Proyecto Diagnóstico</h2>
+                </div>
+                <p class="text-slate-400 text-sm">Santa Gudelia 1</p>
+            </div>
+            <div class="px-6 py-4 border-t border-slate-800 flex-1">
+                <div class="mb-6">
+                    <p class="text-xs text-slate-500 uppercase tracking-wider font-semibold mb-2">Modo Actual</p>
+                    <div class="flex items-center gap-2">
+                        <div id="role-indicator-dot" class="w-2 h-2 rounded-full bg-slate-400"></div>
+                        <span id="role-text" class="font-medium text-sm">Cargando...</span>
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-800">
+                <button onclick="window.logout()" class="flex items-center text-slate-400 hover:text-white transition text-sm w-full">
+                    <i class="fa-solid fa-arrow-right-from-bracket mr-2"></i> Cerrar Sesión
+                </button>
+            </div>
+        </aside>
+
+        <!-- Contenido -->
+        <main class="flex-1 p-4 md:p-8 overflow-y-auto bg-slate-50 relative">
+            
+            <!-- Header -->
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-800">Panel de Control</h1>
+                    <p id="dashboard-subtitle" class="text-slate-500">Cargando...</p>
+                </div>
+                <div class="flex items-center gap-3" id="header-actions">
+                    <!-- Botones inyectados por JS -->
+                </div>
+            </div>
+
+            <!-- Buzón de comentarios (Inyectado por JS) -->
+            <div id="buzon-container"></div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                <!-- Columna Fases -->
+                <div class="xl:col-span-2 space-y-6">
+                    <div id="phases-container" class="space-y-6">
+                        <!-- Fases inyectadas por JS -->
+                    </div>
+                    
+                    <!-- Repositorio -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="bg-slate-50 px-6 py-4 border-b border-slate-200">
+                            <h3 class="font-bold text-slate-800">Repositorio de Evidencias</h3>
+                        </div>
+                        <div class="p-6 flex items-center justify-center border-2 border-dashed border-slate-300 rounded-lg m-6 bg-slate-50">
+                            <div class="text-center py-8">
+                                <i class="fa-solid fa-camera-retro text-4xl text-slate-300 mb-3 block"></i>
+                                <p class="text-slate-500 font-medium">Área para adjuntar fotos de la tienda y evidencias.</p>
+                                <p class="text-slate-400 text-sm mt-1">Próximamente al finalizar el proyecto.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Columna Cronograma -->
+                <div class="xl:col-span-1">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden sticky top-8">
+                        <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+                            <h3 class="font-bold text-slate-800 flex items-center">
+                                <i class="fa-solid fa-calendar mr-2 text-blue-600"></i> Cronograma 25 Días
+                            </h3>
+                        </div>
+                        <div id="schedule-container" class="p-4 space-y-3">
+                            <!-- Tareas inyectadas por JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Módulos de Firebase y Lógica JS -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- 1. CONFIGURACIÓN FIREBASE ---
+        const fbConfigGlobal = {
+            apiKey: "AIzaSyACfn6C6_XqLDQI29f6uHUUwlCQkSCXNYk",
+            authDomain: "costos-comunicacion-digital.firebaseapp.com",
+            databaseURL: "https://costos-comunicacion-digital-default-rtdb.firebaseio.com",
+            projectId: "costos-comunicacion-digital",
+            storageBucket: "costos-comunicacion-digital.firebasestorage.app",
+            messagingSenderId: "299496606379",
+            appId: "1:299496606379:web:a4d6609ff79eebff0c85ee",
+            measurementId: "G-D7GGDWSWKY"
+        };
+        const appIdGlobal = 'tienda-santa-gudelia';
+        
+        const app = initializeApp(fbConfigGlobal);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // --- 2. DATOS Y CONFIGURACIÓN ---
+        const projectPhasesConfig = [
+            { id: 'phase1', title: 'Fase 1: Información General', fields: [ { key: 'dedicacion', label: '¿A qué se dedica la empresa?' }, { key: 'productos', label: '¿Qué productos vende?' }, { key: 'empleados', label: '¿Cuántos empleados tiene?' }, { key: 'manejoInventario', label: '¿Cómo manejan actualmente el inventario?', isTextArea: true } ] },
+            { id: 'phase2', title: 'Fase 2: Diagnóstico de Inventario', fields: [ { key: 'control', label: '¿Llevan control manual, Excel o sistema?' }, { key: 'agotamiento', label: '¿Se quedan sin productos?' }, { key: 'exceso', label: '¿Tienen exceso de inventario?' }, { key: 'vencidos', label: '¿Hay productos vencidos o dañados?' }, { key: 'orden', label: '¿Existe orden en la bodega?' } ] },
+            { id: 'phase3', title: 'Fase 3: Diagnóstico de Proveedores', fields: [ { key: 'proveedores', label: '¿Cuántos proveedores tienen?' }, { key: 'tiempo', label: '¿Entregan a tiempo?' }, { key: 'precios', label: '¿Manejan buenos precios?' }, { key: 'errores', label: '¿Hay errores en pedidos?' }, { key: 'metodo', label: '¿Cómo realizan pedidos?' } ] },
+            { id: 'phase4', title: 'Fase 4: Problemas Detectados', fields: [ { key: 'problemas', label: 'Describa los problemas (Ej: Falta de control, entregas tardías, etc.)', isTextArea: true } ] },
+            { id: 'phase5', title: 'Fase 5: Propuesta de Mejora', fields: [ { key: 'propuesta', label: 'Describa la propuesta (Ej: Control en Excel, Dashboard, etc.)', isTextArea: true } ] },
+            { id: 'phase6', title: 'Fase 6: Indicadores (KPIs)', fields: [ { key: 'kpis', label: 'Defina los KPIs (Ej: Rotación, Nivel de servicio, etc.)', isTextArea: true } ] }
+        ];
+
+        const defaultData = {
+            phase1: { dedicacion: "Venta al por menor de productos de primera necesidad, abarrotes.", productos: "Granos básicos, azúcar, aceite, lácteos, bebidas carbonatadas.", empleados: "2 (El propietario y un familiar como ayudante).", manejoInventario: "De forma empírica y manual. La revisión es visual." },
+            phase2: { control: "", agotamiento: "", exceso: "", vencidos: "", orden: "" },
+            phase3: { proveedores: "", tiempo: "", precios: "", errores: "", metodo: "" },
+            phase4: { problemas: "" },
+            phase5: { propuesta: "" },
+            phase6: { kpis: "" },
+            visibility: { phase1: true, phase2: false, phase3: false, phase4: false, phase5: false, phase6: false },
+            comments: [],
+            cronograma: [
+                { id: 1, dias: "Días 1-5", tarea: "Fase 1: Recolección de información general y observación.", estado: "En progreso" },
+                { id: 2, dias: "Días 6-10", tarea: "Identificación de problemas (Fase 2, 3 y 4).", estado: "Pendiente" },
+                { id: 3, dias: "Días 11-15", tarea: "Diseño de la propuesta de solución (Fase 5 y 6).", estado: "Pendiente" },
+                { id: 4, dias: "Días 16-25", tarea: "Redacción final y entrega.", estado: "Pendiente" }
+            ]
+        };
+
+        // Estado de la aplicación
+        let firebaseUser = null;
+        let appRole = null; // 'admin' o 'teacher'
+        let isEditingMode = false;
+        let projectData = JSON.parse(JSON.stringify(defaultData));
+        let editData = JSON.parse(JSON.stringify(defaultData));
+
+        // --- 3. FUNCIONES DE INTERFAZ (UI) ---
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').innerText = msg;
+            
+            toast.className = `fixed top-4 right-4 z-50 transform transition-all duration-300 flex items-center px-4 py-3 rounded-lg shadow-lg text-sm font-medium ${
+                type === 'success' ? 'bg-green-100 text-green-700' : 
+                type === 'error' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'
+            }`;
+            
+            icon.className = `mr-2 fa-solid ${
+                type === 'success' ? 'fa-circle-check' : 
+                type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info'
+            }`;
+
+            // Entrar
+            setTimeout(() => toast.classList.replace('translate-x-full', 'translate-x-0'), 10);
+            setTimeout(() => toast.classList.replace('opacity-0', 'opacity-100'), 10);
+
+            // Salir después de 3s
+            setTimeout(() => {
+                toast.classList.replace('translate-x-0', 'translate-x-full');
+                toast.classList.replace('opacity-100', 'opacity-0');
+            }, 3000);
+        }
+
+        function switchScreen(screen) {
+            document.getElementById('loading-screen').classList.add('hidden');
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('dashboard-screen').classList.add('hidden');
+            document.getElementById(`${screen}-screen`).classList.remove('hidden');
+        }
+
+        function renderApp() {
+            if (!appRole) {
+                switchScreen('login');
+                return;
+            }
+            switchScreen('dashboard');
+            
+            // Actualizar Sidebar
+            document.getElementById('role-indicator-dot').className = `w-2 h-2 rounded-full ${appRole === 'admin' ? 'bg-green-400' : 'bg-purple-400'}`;
+            document.getElementById('role-text').innerText = appRole === 'admin' ? 'Elián Martínez (Admin)' : 'Licenciado (Revisión)';
+            document.getElementById('dashboard-subtitle').innerText = appRole === 'admin' ? 'Gestión de investigación y control de fases' : 'Revisión de avance del proyecto';
+
+            // Actualizar Botones Cabecera
+            const headerActions = document.getElementById('header-actions');
+            let actionsHtml = '';
+            if (appRole === 'admin') {
+                actionsHtml += `<button onclick="window.copyLink()" class="flex items-center bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition"><i class="fa-solid fa-share-nodes mr-2"></i> Link para Licda</button>`;
+                if (isEditingMode) {
+                    actionsHtml += `<button onclick="window.saveChanges()" class="flex items-center bg-blue-600 text-white hover:bg-blue-700 px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition"><i class="fa-solid fa-floppy-disk mr-2"></i> Guardar Cambios</button>`;
+                } else {
+                    actionsHtml += `<button onclick="window.toggleEditMode()" class="flex items-center bg-slate-800 text-white hover:bg-slate-700 px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition"><i class="fa-solid fa-pen mr-2"></i> Editar Documento</button>`;
+                }
+            }
+            headerActions.innerHTML = actionsHtml;
+
+            renderBuzon();
+            renderPhases();
+            renderSchedule();
+        }
+
+        function renderBuzon() {
+            const container = document.getElementById('buzon-container');
+            if (appRole === 'admin' && projectData.comments && projectData.comments.length > 0) {
+                let commentsHtml = `
+                <div class="mb-8 bg-amber-50 border border-amber-200 rounded-xl overflow-hidden shadow-sm">
+                    <div class="bg-amber-100/50 px-6 py-3 border-b border-amber-200 flex items-center">
+                        <i class="fa-solid fa-inbox text-amber-600 mr-2"></i>
+                        <h3 class="font-bold text-amber-800">Buzón de Comentarios (Licenciado/a)</h3>
+                    </div>
+                    <div class="p-4 max-h-60 overflow-y-auto space-y-3">`;
+                
+                projectData.comments.forEach(c => {
+                    commentsHtml += `
+                        <div class="bg-white p-3 rounded-lg border border-amber-100 shadow-sm">
+                            <div class="flex justify-between items-start mb-1">
+                                <span class="text-xs font-bold text-amber-600">${c.phaseTitle}</span>
+                                <span class="text-xs text-slate-400">${c.date}</span>
+                            </div>
+                            <p class="text-sm text-slate-700">${c.text}</p>
+                        </div>`;
+                });
+                commentsHtml += `</div></div>`;
+                container.innerHTML = commentsHtml;
+            } else {
+                container.innerHTML = '';
+            }
+        }
+
+        function renderPhases() {
+            const container = document.getElementById('phases-container');
+            const dataToUse = isEditingMode ? editData : projectData;
+            let html = '';
+
+            projectPhasesConfig.forEach(phase => {
+                const isVisible = appRole === 'admin' || projectData.visibility[phase.id];
+                if (!isVisible) return;
+
+                html += `<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+                        <h3 class="font-bold text-slate-800">${phase.title}</h3>`;
+
+                if (appRole === 'admin' && isEditingMode) {
+                    const isPub = editData.visibility[phase.id];
+                    html += `
+                        <label class="flex items-center cursor-pointer">
+                            <span class="text-xs font-bold mr-2 ${isPub ? 'text-green-600' : 'text-slate-400'}">${isPub ? 'Publicado' : 'Oculto a Licda.'}</span>
+                            <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                                <input type="checkbox" onchange="window.toggleVisibility('${phase.id}', this.checked)" class="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer" ${isPub ? 'checked' : ''}/>
+                                <label class="toggle-label block overflow-hidden h-5 rounded-full bg-gray-300 cursor-pointer"></label>
+                            </div>
+                        </label>`;
+                } else if (appRole === 'admin' && !isEditingMode && !projectData.visibility[phase.id]) {
+                    html += `<span class="flex items-center text-xs font-bold text-slate-400 bg-slate-200 px-2 py-1 rounded"><i class="fa-solid fa-eye-slash mr-1"></i> Oculto (Borrador)</span>`;
+                }
+                
+                html += `</div><div class="p-6 space-y-6">`;
+
+                phase.fields.forEach(field => {
+                    const val = dataToUse[phase.id]?.[field.key] || '';
+                    html += `<div><h4 class="text-sm font-semibold text-slate-900 mb-2">${field.label}</h4>`;
+                    
+                    if (isEditingMode) {
+                        if (field.isTextArea) {
+                            html += `<textarea oninput="window.updateField('${phase.id}', '${field.key}', this.value)" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" rows="3">${val}</textarea>`;
+                        } else {
+                            html += `<input type="text" oninput="window.updateField('${phase.id}', '${field.key}', this.value)" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" value="${val}">`;
+                        }
+                    } else {
+                        html += `<div class="text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-100 min-h-[3rem]">${val || '<span class="text-slate-400 italic">Sin responder aún...</span>'}</div>`;
+                    }
+                    html += `</div>`;
+                });
+
+                html += `</div>`; // Fin p-6
+
+                // Caja comentarios para Teacher
+                if (appRole === 'teacher') {
+                    html += `
+                        <div class="bg-blue-50/50 p-4 border-t border-blue-100">
+                            <label class="flex items-center text-sm font-bold text-blue-800 mb-2">
+                                <i class="fa-solid fa-message mr-2"></i> Añadir retroalimentación a esta fase:
+                            </label>
+                            <div class="flex gap-2">
+                                <textarea id="comment-${phase.id}" rows="1" placeholder="Escriba su comentario, sugerencia o corrección para Elián..." class="flex-1 p-2.5 text-sm border border-blue-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+                                <button onclick="window.submitComment('${phase.id}', '${phase.title}')" class="bg-blue-600 text-white px-4 rounded-lg hover:bg-blue-700 transition flex items-center">
+                                    <i class="fa-solid fa-paper-plane"></i>
+                                </button>
+                            </div>
+                        </div>`;
+                }
+
+                html += `</div>`; // Fin Card
+            });
+            container.innerHTML = html;
+        }
+
+        function renderSchedule() {
+            const container = document.getElementById('schedule-container');
+            const dataToUse = isEditingMode ? editData : projectData;
+            let html = '';
+
+            dataToUse.cronograma.forEach(tarea => {
+                const isComplete = tarea.estado === 'Completado';
+                const isProg = tarea.estado === 'En progreso';
+                
+                const bgClass = isComplete ? 'bg-green-50/50 border-green-100' : 'bg-white border-slate-100 shadow-sm';
+                const badgeClass = isComplete ? 'bg-green-100 text-green-700' : (isProg ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600');
+                const iconClass = isComplete ? '<i class="fa-solid fa-circle-check mr-1"></i>' : (isProg ? '<i class="fa-solid fa-clock mr-1"></i>' : '');
+
+                html += `
+                <div class="p-4 rounded-lg border ${bgClass} transition-all">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">${tarea.dias}</span>
+                        <span class="px-2 py-1 text-xs font-bold rounded-full flex items-center w-max ${badgeClass}">
+                            ${iconClass} ${tarea.estado}
+                        </span>
+                    </div>
+                    <p class="text-sm text-slate-700 font-medium leading-relaxed">${tarea.tarea}</p>`;
+
+                if (isEditingMode && appRole === 'admin') {
+                    html += `<button onclick="window.toggleTaskStatus(${tarea.id})" class="mt-3 text-xs font-semibold text-blue-600 hover:text-blue-800 underline">Cambiar Estado</button>`;
+                }
+                html += `</div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        // --- 4. LÓGICA DE NEGOCIO (EXPUESTA A WINDOW PARA ONCLICK EN HTML) ---
+
+        window.loginAdmin = (e) => {
+            e.preventDefault();
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            if (u === 'emartinez' && p === 'Ryzen020620@') {
+                appRole = 'admin';
+                document.getElementById('login-error').classList.add('hidden');
+                renderApp();
+            } else {
+                document.getElementById('login-error-msg').innerText = "Usuario o contraseña incorrectos.";
+                document.getElementById('login-error').classList.remove('hidden');
+            }
+        };
+
+        window.loginTeacher = () => {
+            appRole = 'teacher';
+            document.getElementById('login-error').classList.add('hidden');
+            renderApp();
+        };
+
+        window.logout = () => {
+            appRole = null;
+            isEditingMode = false;
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            renderApp();
+        };
+
+        window.toggleEditMode = () => {
+            isEditingMode = true;
+            editData = JSON.parse(JSON.stringify(projectData)); // Clonar datos actuales
+            renderApp();
+        };
+
+        window.updateField = (phaseId, fieldKey, value) => {
+            if (!editData[phaseId]) editData[phaseId] = {};
+            editData[phaseId][fieldKey] = value;
+        };
+
+        window.toggleVisibility = (phaseId, isVisible) => {
+            if (!editData.visibility) editData.visibility = {};
+            editData.visibility[phaseId] = isVisible;
+            // No llamamos a renderApp() aquí para evitar perder el foco del input,
+            // ya hemos actualizado el estado interno `editData`.
+        };
+
+        window.toggleTaskStatus = (id) => {
+            editData.cronograma = editData.cronograma.map(t => {
+                if (t.id === id) {
+                    if (t.estado === 'Pendiente') return { ...t, estado: 'En progreso' };
+                    if (t.estado === 'En progreso') return { ...t, estado: 'Completado' };
+                    return { ...t, estado: 'Pendiente' };
+                }
+                return t;
+            });
+            renderSchedule();
+        };
+
+        window.saveChanges = async () => {
+            if (!firebaseUser || appRole !== 'admin') return;
+            try {
+                showToast('Guardando en la nube...', 'info');
+                const docRef = doc(db, 'artifacts', appIdGlobal, 'public', 'data', 'proyectos', 'santa_gudelia_1');
+                await setDoc(docRef, editData);
+                isEditingMode = false;
+                showToast('¡Cambios guardados con éxito!', 'success');
+                // renderApp se llamará automáticamente por el onSnapshot
+            } catch (error) {
+                console.error(error);
+                showToast('Error al guardar. Verifica tu conexión.', 'error');
+            }
+        };
+
+        window.submitComment = async (phaseId, phaseTitle) => {
+            const inputEl = document.getElementById(`comment-${phaseId}`);
+            const text = inputEl.value;
+            if (!text || text.trim() === '') return;
+
+            const newComment = {
+                id: Date.now(),
+                phaseId,
+                phaseTitle,
+                text,
+                date: new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+            };
+
+            const updatedData = JSON.parse(JSON.stringify(projectData));
+            if(!updatedData.comments) updatedData.comments = [];
+            updatedData.comments.unshift(newComment); // Agregar al inicio
+
+            try {
+                const docRef = doc(db, 'artifacts', appIdGlobal, 'public', 'data', 'proyectos', 'santa_gudelia_1');
+                await setDoc(docRef, updatedData);
+                inputEl.value = '';
+                showToast('Retroalimentación enviada al alumno', 'success');
+            } catch (error) {
+                showToast('Error al enviar el comentario', 'error');
+            }
+        };
+
+        window.copyLink = () => {
+            navigator.clipboard.writeText(window.location.href);
+            showToast('¡Enlace copiado al portapapeles!', 'success');
+        };
+
+
+        // --- 5. INICIALIZACIÓN Y SUSCRIPCIÓN FIREBASE ---
+        async function initAuthAndData() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    try {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } catch (e) {
+                        console.warn("Token personalizado fallido (normal al usar configuración propia de Firebase). Iniciando como anónimo...");
+                        await signInAnonymously(auth);
+                    }
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Auth error:", error);
+                document.getElementById('loading-screen').innerHTML = "<p class='text-red-600 font-bold'>Error de conexión a la base de datos.</p>";
+            }
+
+            onAuthStateChanged(auth, (user) => {
+                firebaseUser = user;
+                if (!user) {
+                    switchScreen('login');
+                    return;
+                }
+
+                // Suscripción a los datos de Firestore
+                const docRef = doc(db, 'artifacts', appIdGlobal, 'public', 'data', 'proyectos', 'santa_gudelia_1');
+                onSnapshot(docRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        projectData = { 
+                            ...defaultData, 
+                            ...data,
+                            visibility: { ...defaultData.visibility, ...(data.visibility || {}) },
+                            comments: data.comments || [] 
+                        };
+                    } else {
+                        projectData = JSON.parse(JSON.stringify(defaultData));
+                    }
+                    
+                    if (!isEditingMode) {
+                        editData = JSON.parse(JSON.stringify(projectData));
+                    }
+                    
+                    if (!appRole) {
+                        switchScreen('login');
+                    } else {
+                        renderApp();
+                    }
+                }, (error) => {
+                    console.error("Firestore error:", error);
+                });
+            });
+        }
+
+        // Arrancar la app
+        window.addEventListener('DOMContentLoaded', initAuthAndData);
+
+    </script>
+</body>
+</html>
